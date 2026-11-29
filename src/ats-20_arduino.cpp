@@ -378,26 +378,27 @@ void showFrequency()
 */
 void showRSSI()
 {
-    int bars = (rssi / 20.0) + 1;
-    oled.setCursor(90, 3);
-    oled.print("      ");
-    oled.setCursor(90, 3);
-    oled.print(".");
-    for (int i = 0; i < bars; i++) {
-        oled.print('_');
+    uint8_t bars = rssi / 2;
+    if (bars > 31) {
+        bars = 31;
     }
-    oled.print('|');
+    oled.setCursor(90, 3);
+    oled.startData();
+    oled.sendData(0xF8);
+    oled.repeatData(0xF0, bars);
+    oled.repeatData(0x80, 31 - bars);
+    oled.sendData(0xFC);
+    oled.endData();
 
     if (currentMode == FM) {
         oled.setCursor(18, 0);
-        oled.print("  ");
-        oled.setCursor(18, 0);
-        oled.invertOutput(true);
         if (si4735.getCurrentPilot()) {
             oled.invertOutput(true);
-            oled.print("s");
+            oled.print('s');
+            oled.invertOutput(false);
+        } else {
+            oled.print(' ');
         }
-        oled.invertOutput(false);
     }
 }
 
