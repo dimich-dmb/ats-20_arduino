@@ -943,6 +943,9 @@ static inline void process_keys()
         }
         delay(MIN_ELAPSED_TIME); // waits a little more for releasing the button.
     } else if (digitalRead(AGC_SWITCH) == LOW) {
+        // In FM mode max attenuation is 26. Value 36 is invalid.
+        // IM AM mode max attenuation is 37+ATTN_BACKUP. Value 36 is not max.
+        // TODO: refactor attenuation settings
         switch (agcIdx) {
         case 0:
             agcNdx = 0;     // Sets minimum attenuation
