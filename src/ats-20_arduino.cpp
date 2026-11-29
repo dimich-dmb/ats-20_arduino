@@ -187,9 +187,9 @@ uint8_t bwIdxAM = bwIdxAM_default;
 Bandwidth bandwidthFM[] = {
     {0, "AUT"}, // Automatic - default
     {1, "110"}, // Force wide (110 kHz) channel filter.
-    {2, " 84"},
-    {3, " 60"},
-    {4, " 40"}
+    {2, "84 "},
+    {3, "60 "},
+    {4, "40 "}
 };
 #define bwIdxFM_default 0
 #define bwIdxFM_last (ARRAY_SIZE(bandwidthFM) - 1)
@@ -311,6 +311,7 @@ void loadSSB()
  * len -  final string size (in bytes)
  * dot - the decimal or tousand separator position
  */
+// TODO: refactor this nonsense
 void convertToChar(uint16_t value, char *strValue, uint8_t len, uint8_t dot)
 {
     char d;
@@ -321,18 +322,18 @@ void convertToChar(uint16_t value, char *strValue, uint8_t len, uint8_t dot)
     }
     strValue[len] = '\0';
     if (dot > 0) {
-    for (int i = len; i >= dot ; i-- ) {
-        strValue[i + 1] = strValue[i];
+        for (int i = len; i >= dot ; i-- ) {
+            strValue[i + 1] = strValue[i];
+        }
+        strValue[dot] = '.';
     }
-    strValue[dot] = '.';
-  }
 
-  if (strValue[0] == '0') {
+    if (strValue[0] == '0') {
         strValue[0] = ' ';
         if (strValue[1] == '0') {
             strValue[1] = ' ';
         }
-  }
+    }
 }
 
 // Show current frequency
@@ -372,6 +373,27 @@ void showFrequency()
     oled.print(unit);
 }
 
+// TODO: averaging
+void show_battery_voltage()
+{
+    static int vbat_raw_cached = 0;
+    auto vbat_raw = analogRead(BAT_VOLTAGE_PIN);
+    if (vbat_raw == vbat_raw_cached) {
+        return;
+    }
+    vbat_raw_cached = vbat_raw;
+
+    // Inaccurate but simple
+    unsigned int vbat_cv = vbat_raw * 123ul / 256;  // Vref * 1.5 / 1023
+
+    char str[6];
+    convertToChar(vbat_cv, str, 3, 1);
+    str[4] = 'V';
+    str[5] = '\0';
+
+    oled.setCursor(10*6, 3);
+    oled.print(str);
+}
 
 /* *******************************
    Shows RSSI status
@@ -382,7 +404,7 @@ void showRSSI()
     if (bars > 31) {
         bars = 31;
     }
-    oled.setCursor(90, 3);
+    oled.setCursor(128 - 33, 3);
     oled.startData();
     oled.sendData(0xF8);
     oled.repeatData(0xF0, bars);
@@ -405,12 +427,15 @@ void showRSSI()
 /*
    Shows the volume level on LCD
 */
+// cols 7..8, length: always 2
 void showVolume()
 {
-    oled.setCursor(60, 3);
-    oled.print("  ");
-    oled.setCursor(60, 3);
-    oled.print(si4735.getCurrentVolume());
+    uint8_t volume = si4735.getCurrentVolume();
+    // TODO: generalized int to chars formatter (but not snprintf())
+    char str[3];
+    convertToChar(volume, str, 2, 0);
+    oled.setCursor(7*6, 3);
+    oled.print(str);
 }
 
 /*
@@ -463,13 +488,14 @@ void showRDSStation()
 
 /**
    SHow bandwidth on AM,SSB and FM mode
-
 */
 void showBandwidth()
 {
     char bw[10];
 
-    strcpy(bw, "BW: ");
+    strcpy(bw, "BW:");
+    // .desc is 3 characters
+
     if (currentMode == LSB || currentMode == USB) {
         strcat(bw, bandwidthSSB[bwIdxSSB].desc);
         showBFO();
@@ -478,8 +504,6 @@ void showBandwidth()
     } else {
         strcat(bw, bandwidthFM[bwIdxFM].desc);
     }
-    oled.setCursor(0, 3);
-    oled.print("          ");
     oled.setCursor(0, 3);
     oled.print(bw);
 }
@@ -718,33 +742,13 @@ void bandDown()
     useBand();
 }
 
-void show_battery_voltage()
+static void init_battery_voltage()
 {
     // TODO: check voltage divider presense
+    // TODO: disable digital input in DIDR0
     // Assuming reference is AVCC
-
+    pinMode(BAT_VOLTAGE_PIN, INPUT);
     analogRead(BAT_VOLTAGE_PIN); // discard first read
-
-    uint8_t count = 3;
-    do {
-        auto vbat_raw = analogRead(BAT_VOLTAGE_PIN);
-        // Inaccurate but simple
-        auto vbat_cv = vbat_raw * 123ul / 256;     // Vref * 1.5 / 1023
-
-        char vbat_str[5]; // TODO: check convertToChar() correctness
-        convertToChar(vbat_cv, vbat_str, sizeof(vbat_str)-1, 2);
-
-        oled.setCursor(0, 3);
-        oled.print("Vbat: ");
-        oled.print(vbat_str);
-        oled.print(" V");
-        delay(250); // TODO: don't wait 250 ms if BAND- was pressed but then released
-
-        if (count) {
-            --count;
-        }
-        // Hold BAND- to extend splash)
-    } while (count || (digitalRead(BAND_BUTTON_DOWN) == LOW));
 }
 
 void setup()
@@ -769,6 +773,7 @@ void setup()
     oled.setFont(FONT6X8);
 
     // Splash - Change it for your introduction text.
+    // TODO: shrink and update
     oled.setCursor((128-6*6)/2, 0);
     oled.print("Si473X");
     oled.setCursor((128-16*6)/2, 1);
@@ -778,19 +783,19 @@ void setup()
     oled.print("FW " SOURCE_VERSION);
 
     // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
-    if (digitalRead(BFO_SWITCH) == LOW)
-    {
+    if (digitalRead(BFO_SWITCH) == LOW) {
         EEPROM.write(eeprom_address, 0);
         oled.setCursor((128-14*6)/2, 3);
         oled.print("EEPROM RESET");
         delay(1000);
-        oled.setCursor((128-14*6)/2, 3);
-        oled.print("            ");
     }
 
-    show_battery_voltage();
+    delay(750);
 
+    while (digitalRead(BAND_BUTTON_DOWN) == LOW); // Hold BAND- to extend splash)
     // end Splash
+
+    init_battery_voltage();
 
     // Encoder interrupt
     attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_A), rotaryEncoder, CHANGE);
@@ -802,14 +807,16 @@ void setup()
 
     readAllReceiverInformation();
 
+    oled.clear();
+    // TODO: draw static layer only once
     // Set up the radio for the current band (see index table variable bandIdx )
     useBand();
 
     currentFrequency = previousFrequency = si4735.getFrequency();
 
     si4735.setVolume(volume);
-    oled.clear();
     showStatus();
+
 }
 
 struct intGuard {
@@ -1043,6 +1050,8 @@ void loop()
             rssi = aux;
             showRSSI();
         }
+        // Read and show battery voltage together with RSSI (for now)
+        show_battery_voltage();
         elapsedRSSI = millis();
     }
 
