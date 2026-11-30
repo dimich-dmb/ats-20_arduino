@@ -341,18 +341,24 @@ void showFrequency()
 {
     const char *unit;
     const char *bandMode;
+    uint8_t dot;
     char freqDisplay[10];
 
-    if (band[bandIdx].bandType == FM_BAND_TYPE) {
-        convertToChar(currentFrequency, freqDisplay, 5, 3);
+    switch (band[bandIdx].bandType) {
+    case FM_BAND_TYPE:
         unit = "MHz";
-    } else {
+        dot = 3;
+        break;
+    case SW_BAND_TYPE:
+        unit = "MHz";
+        dot = 2;
+        break;
+    default:
         unit = "kHz";
-        uint8_t dot = (band[bandIdx].bandType == MW_BAND_TYPE ||
-            band[bandIdx].bandType == LW_BAND_TYPE) ? 0 : 2;
-
-        convertToChar(currentFrequency, freqDisplay, 5, dot);
+        dot = 0;
     }
+
+    convertToChar(currentFrequency, freqDisplay, 5, dot);
 
     oled.invertOutput(bfoOn);
 
