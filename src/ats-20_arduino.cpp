@@ -302,70 +302,83 @@ void loadSSB()
     cleanBfoRdsInfo();
 }
 
-/**
- * Converts a number to a char string and places leading zeros.
- * It is useful to mitigate memory space used by sprintf or generic similar function
- *
- * value  - value to be converted
- * strValue - the value will be receive the value converted
- * len -  final string size (in bytes)
- * dot - the decimal or tousand separator position
- */
-// TODO: refactor this nonsense
-void convertToChar(uint16_t value, char *strValue, uint8_t len, uint8_t dot)
+class NumWidget
 {
-    char d;
-    for (int i = (len - 1); i >= 0; i--) {
-        d = value % 10;
-        value = value / 10;
-        strValue[i] = d + '0';
-    }
-    strValue[len] = '\0';
-    if (dot > 0) {
-        for (int i = len; i >= dot ; i-- ) {
-            strValue[i + 1] = strValue[i];
+    char digits[7];     // max possible value without padding: "655.36\0"
+public:
+    NumWidget(uint16_t value, uint8_t size, uint8_t fract, uint8_t pad)
+    {
+        if (size > sizeof(digits)-1) {
+            size = sizeof(digits)-1;
         }
-        strValue[dot] = '.';
+
+        char *p = digits + size;
+        *p-- = '\0';
+
+        while (pad--) {
+            if (size-- == 0)
+                return;
+            *p-- = ' ';
+        }
+
+        if (fract) {
+            do {
+                if (size-- == 0)
+                    return;
+                *p-- = value % 10 + '0';
+                value /= 10;
+            } while (--fract);
+            if (size-- == 0)
+                return;
+            *p-- = '.';
+        }
+
+        do {
+            if (size-- == 0)
+                return;
+            *p-- = value % 10 + '0';
+        } while (value /= 10);
+
+        while (size--) {
+            *p-- = ' ';
+        }
     }
 
-    if (strValue[0] == '0') {
-        strValue[0] = ' ';
-        if (strValue[1] == '0') {
-            strValue[1] = ' ';
-        }
+    const char *string() const
+    {
+        return digits;
     }
-}
+};
 
 // Show current frequency
 void showFrequency()
 {
     const char *unit;
-    uint8_t dot;
-    char freqDisplay[10];
+    uint8_t fract;
+    uint8_t pad = 0;
 
     switch (band[bandIdx].bandType) {
     case FM_BAND_TYPE:
         unit = "MHz";
-        dot = 3;
+        fract = 2;
         break;
     case SW_BAND_TYPE:
         unit = "MHz";
-        dot = 2;
+        fract = 3;
         break;
     default:
         unit = "kHz";
-        dot = 0;
+        fract = 0;
+        pad = 1;
     }
 
-    convertToChar(currentFrequency, freqDisplay, 5, dot);
+    NumWidget freqDisplay {currentFrequency, 6, fract, pad };
 
     oled.invertOutput(bfoOn);
 
     oled.setFont(FONT8X16ATARI);
     oled.setCursor(34, 0);
-    oled.print("      ");
-    oled.setCursor(34, 0);
-    oled.print(freqDisplay);
+    oled.print(freqDisplay.string());
     oled.setFont(FONT6X8);
 
     oled.invertOutput(false);
@@ -396,13 +409,11 @@ void show_battery_voltage()
     // Inaccurate but simple
     unsigned int vbat_cv = vbat_raw * 123ul / 256;  // Vref * 1.5 / 1023
 
-    char str[6];
-    convertToChar(vbat_cv, str, 3, 1);
-    str[4] = 'V';
-    str[5] = '\0';
+    NumWidget str { vbat_cv, 4, 2, 0 };
 
     oled.setCursor(10*6, 3);
-    oled.print(str);
+    oled.print(str.string());
+    oled.print('V');
 }
 
 /* *******************************
@@ -441,11 +452,9 @@ void showRSSI()
 void showVolume()
 {
     uint8_t volume = si4735.getCurrentVolume();
-    // TODO: generalized int to chars formatter (but not snprintf())
-    char str[3];
-    convertToChar(volume, str, 2, 0);
+    NumWidget str { volume, 2, 0, 0 };
     oled.setCursor(7*6, 3);
-    oled.print(str);
+    oled.print(str.string());
 }
 
 /*
