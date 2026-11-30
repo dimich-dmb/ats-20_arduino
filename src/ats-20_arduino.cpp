@@ -340,7 +340,6 @@ void convertToChar(uint16_t value, char *strValue, uint8_t len, uint8_t dot)
 void showFrequency()
 {
     const char *unit;
-    const char *bandMode;
     uint8_t dot;
     char freqDisplay[10];
 
@@ -368,9 +367,14 @@ void showFrequency()
     oled.setCursor(34, 0);
     oled.print(freqDisplay);
     oled.setFont(FONT6X8);
+
     oled.invertOutput(false);
 
-    bandMode = currentFrequency < 520 ? "LW  " : bandModeDesc[currentMode];
+    const char *bandMode = bandModeDesc[currentMode];
+
+    if (currentMode == AM && currentFrequency < 520) {
+        bandMode = "LW ";
+    }
 
     oled.setCursor(0, 0);
     oled.print(bandMode);
