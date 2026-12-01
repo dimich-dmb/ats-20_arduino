@@ -532,6 +532,10 @@ void showBandwidth()
 */
 void showStatus()
 {
+    // temporary workaround to clear "s" stereo indicator
+    oled.setCursor(18, 0);
+    oled.fillLength(0, 6);
+
     showFrequency();
 
     oled.setCursor(93, 1);
