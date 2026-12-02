@@ -959,25 +959,23 @@ static inline void process_keys()
     if (digitalRead(BANDWIDTH_BUTTON) == LOW) {
         if (currentMode == LSB || currentMode == USB)
         {
-            bwIdxSSB++;
-            if (bwIdxSSB > bwIdxSSB_last)
-            bwIdxSSB = 0;
+            if (++bwIdxSSB > bwIdxSSB_last) {
+                bwIdxSSB = 0;
+            }
             band[bandIdx].bandwidth = bwIdxSSB;
             si4735.setSSBAudioBandwidth(bandwidthSSB[bwIdxSSB].idx);
             // If audio bandwidth selected is about 2 kHz or below, it is recommended to set Sideband Cutoff Filter to 0.
             si4735.setSSBSidebandCutoffFilter(bwIdxSSB > 2);
         } else if (currentMode == AM) {
-            bwIdxAM++;
-            if (bwIdxAM > bwIdxAM_last)
-            bwIdxAM = 0;
+            if (++bwIdxAM > bwIdxAM_last) {
+                bwIdxAM = 0;
+            }
             band[bandIdx].bandwidth = bwIdxAM;
             si4735.setBandwidth(bandwidthAM[bwIdxAM].idx, 1);
         } else {
-            bwIdxFM++;
-            if (bwIdxFM > bwIdxFM_last)
-            bwIdxFM = 0;
-            else if (bwIdxFM < 0)
-            bwIdxFM = bwIdxFM_last;
+            if (++bwIdxFM > bwIdxFM_last) {
+                bwIdxFM = 0;
+            }
             band[bandIdx].bandwidth = bwIdxFM;
             si4735.setFmBandwidth(bandwidthFM[bwIdxFM].idx);
         }
