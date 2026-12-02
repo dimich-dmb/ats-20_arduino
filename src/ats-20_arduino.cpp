@@ -761,8 +761,25 @@ void showFrequencySeek(uint16_t freq)
 */
 bool checkStopSeeking()
 {
-    // Checks the touch and encoder
-    return (bool) encoderCount || (digitalRead(BFO_SWITCH) == LOW); // returns true if the user rotates the encoder or press the push button
+    // TODO: omit event that stoped the seek
+
+    if (encoderCount) { // read-only, no need to synchronize
+        return true;
+    }
+
+    static const uint8_t PROGMEM pins[] = {
+        MODE_SWITCH, BANDWIDTH_BUTTON, VOL_UP, VOL_DOWN,
+        BAND_BUTTON_UP, BAND_BUTTON_DOWN, AGC_SWITCH, STEP_SWITCH,
+        BFO_SWITCH
+    };
+
+    for (const uint8_t *p = pins; p < pins + ARRAY_SIZE(pins); p++) {
+        if (digitalRead(pgm_read_byte(p)) == LOW) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /*
@@ -1010,9 +1027,10 @@ static inline void process_keys()
             } else {
                 si4735.frequencyDown();
             }
-
+            // Consider to move seek logic out of library or implement buttons handling with PCINT
+            // Need BFO_SWITCH debouncing here?
             si4735.seekStationProgress(showFrequencySeek, checkStopSeeking, seekDirection);
-            delay(30);
+            delay(30); // why? seekStationProgress() already delays for maxDelaySetFrequency twice
             if (currentMode == FM) {
                 // adjusts band space from 1 (10kHz) to 10 (100 kHz)
                 currentFrequency = ((si4735.getFrequency() / 5) + 1) / 2 * 10;
