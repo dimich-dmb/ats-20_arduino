@@ -865,11 +865,16 @@ static inline void process_encoder()
     resetEepromDelay();
 
     if (bfoOn) {
-        // TODO: clamp to ±16383
-        currentBFO += currentBFOStep * ecnt;
-        si4735.setSSBBfo(currentBFO);
-        previousFrequency = 0;  // Forces eeprom update
-        showBFO();
+        int newBFO = currentBFO + currentBFOStep * ecnt;
+        if (newBFO <= 16383 && newBFO >= -16383) {
+            if (currentBFO && ((newBFO < 0) != (currentBFO < 0))) {
+                newBFO = 0;
+            }
+            currentBFO = newBFO;
+            si4735.setSSBBfo(currentBFO);
+            previousFrequency = 0;  // Forces eeprom update
+            showBFO();
+        }
         return;
     }
 
