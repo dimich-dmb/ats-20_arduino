@@ -278,7 +278,7 @@ void rotaryEncoder()
 void cleanBfoRdsInfo()
 {
     oled.setCursor(0, 2);
-    oled.print("                    ");
+    oled.fillLength(0, 128);
 }
 
 /*
