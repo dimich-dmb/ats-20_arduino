@@ -302,14 +302,15 @@ void loadSSB()
     cleanBfoRdsInfo();
 }
 
-class NumWidget
+class UIntStrRight
 {
-    char digits[7];     // max possible value without padding: "655.36\0"
+    char digits[7];  // max digits (5) + dot (1) + nul (1)
 public:
-    NumWidget(uint16_t value, uint8_t size, uint8_t fract, uint8_t pad)
+    // size must not be 0
+    UIntStrRight(uint16_t value, uint8_t size, uint8_t fract, uint8_t pad)
     {
-        if (size > sizeof(digits)-1) {
-            size = sizeof(digits)-1;
+        if (size > 6) {
+            size = 6;
         }
 
         char *p = digits + size;
@@ -350,6 +351,44 @@ public:
     }
 };
 
+class SIntStrLeft
+{
+    char digits[7]; // max digits (5) + sign (1) + nul (1)
+    uint8_t offset;
+public:
+    SIntStrLeft(int16_t value)
+    {
+        uint16_t vabs;
+        bool neg = value < 0;
+        if (neg) {
+            vabs = -value;
+        } else {
+            vabs = value;
+        }
+
+        offset = 6;
+        char *p = digits + offset;
+        *p-- = '\0';
+
+        do {
+            *p-- = vabs % 10 + '0';
+        } while (--offset && (vabs /= 10));
+
+        if (neg && offset) {
+            offset--;
+            *p-- = '-';
+        }
+    }
+
+    const char *string() const
+    {
+        return digits + offset;
+    }
+};
+
+
+// left aligned signed int with optional padding
+
 // Show current frequency
 void showFrequency()
 {
@@ -372,7 +411,7 @@ void showFrequency()
         pad = 1;
     }
 
-    NumWidget freqDisplay {currentFrequency, 6, fract, pad };
+    UIntStrRight freqDisplay {currentFrequency, 6, fract, pad };
 
     oled.invertOutput(bfoOn);
 
@@ -409,7 +448,7 @@ void show_battery_voltage()
     // Inaccurate but simple
     unsigned int vbat_cv = vbat_raw * 123ul / 256;  // Vref * 1.5 / 1023
 
-    NumWidget str { vbat_cv, 4, 2, 0 };
+    UIntStrRight str { vbat_cv, 4, 2, 0 };
 
     oled.setCursor(10*6, 3);
     oled.print(str.string());
@@ -452,7 +491,7 @@ void showRSSI()
 void showVolume()
 {
     uint8_t volume = si4735.getCurrentVolume();
-    NumWidget str { volume, 2, 0, 0 };
+    UIntStrRight str { volume, 2, 0, 0 };
     oled.setCursor(7*6, 3);
     oled.print(str.string());
 }
@@ -465,14 +504,18 @@ void showBFO()
 {
     oled.setCursor(0, 2);
     oled.print("BFO: ");
-    oled.print(currentBFO);
+    SIntStrLeft str(currentBFO);
+    oled.print(str.string());
     oled.print(" Hz");
 
-    oled.fillLength(0, 93 - oled.getCursorX());
+    oled.fillLength(0, 0+(5+6+3)*6 - oled.getCursorX());
 
     oled.setCursor(93, 2);
     oled.print("S:");
-    oled.print(currentBFOStep);
+    str = SIntStrLeft(currentBFOStep);
+    oled.print(str.string());
+    // for now currentBFOStep is always 2 digits, no need to clear
+    // oled.fillLength(0, 93+(2+3)*6 - oled.getCursorX());
 }
 
 char *stationName;
@@ -525,6 +568,8 @@ void showBandwidth()
     }
     oled.setCursor(0, 3);
     oled.print(bw);
+    // for now bandwidth length is always 6 characters, no need to clear
+    // oled.fillLength(0, 0+(3+3)*6 - oled.getCursorX());
 }
 
 /*
@@ -539,24 +584,26 @@ void showStatus()
     showFrequency();
 
     oled.setCursor(93, 1);
-    oled.print("      ");
-    oled.setCursor(93, 1);
     oled.print("S:");
-    oled.print(currentStep);
+    SIntStrLeft str(currentStep);
+    oled.print(str.string());
+    // for now currentStep is 2 digits max
+    oled.fillLength(0, 93+(2+2)*6 - oled.getCursorX());
 
     showBandwidth();
 
     // Show AGC Information
     // si4735.getAutomaticGainControl();
     oled.setCursor(0, 1);
-    oled.print("     ");
-    oled.setCursor(0, 1);
     if (agcIdx == 0) {
         oled.print("AGC");
     } else {
         oled.print('-');
-        oled.print(agcNdx);
+        str = SIntStrLeft(agcNdx);
+        oled.print(str.string());
     }
+    // for now both "AGC" and -agcNdx are 3 digits max
+    oled.fillLength(0, 0+3*6 - oled.getCursorX());
 
     showRSSI();
     showVolume();
