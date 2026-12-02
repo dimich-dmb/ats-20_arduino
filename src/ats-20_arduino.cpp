@@ -412,6 +412,8 @@ void showFrequency()
     }
 
     UIntStrRight freqDisplay {currentFrequency, 6, fract, pad };
+    Serial.print(F("showing: "));
+    Serial.println(currentFrequency);
 
     oled.invertOutput(bfoOn);
 
@@ -840,6 +842,7 @@ static void init_battery_voltage()
 
 void setup()
 {
+    Serial.begin(115200);
     // Encoder pins
     pinMode(ENCODER_PIN_A, INPUT_PULLUP);
     pinMode(ENCODER_PIN_B, INPUT_PULLUP);
@@ -942,6 +945,8 @@ static inline void process_encoder()
         return;
     }
 
+    seekDirection = (ecnt > 0) ? 1 : 0;
+
     // TODO: come up with nice wrap-around
     // TODO: avoid dividions and overcomplicated arithmetics:
     //       separate positive / negative ecnt branches
@@ -956,12 +961,18 @@ static inline void process_encoder()
 
     currentFrequency = minFreq + (channel * currentStep + offset) % bandWidth;
 
+    Serial.print(F("enc1: "));
+    Serial.println(currentFrequency);
+
     si4735.setFrequency(currentFrequency);
-
-    seekDirection = (ecnt > 0) ? 1 : 0;
-
+    // BUG: sometimes after seek in FM mode setFrequency() doesn't apply
+    // new frequency so getFrequency() returns unaligned value
     // Show the current frequency only if it has changed
     currentFrequency = si4735.getFrequency();
+
+    Serial.print(F("enc2: "));
+    Serial.println(currentFrequency);
+
     showFrequency();
 }
 
@@ -1035,6 +1046,8 @@ static inline void process_keys()
                 // adjusts band space from 1 (10kHz) to 10 (100 kHz)
                 currentFrequency = ((si4735.getFrequency() / 5) + 1) / 2 * 10;
                 si4735.setFrequency(currentFrequency);
+                Serial.print(F("after seek: "));
+                Serial.println(currentFrequency);
             } else {
                 currentFrequency = si4735.getFrequency(); //
             }
