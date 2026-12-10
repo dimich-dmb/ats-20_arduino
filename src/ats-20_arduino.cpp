@@ -631,12 +631,15 @@ void useBand()
     maxFreq = band[bandIdx].maximumFreq;
     bandWidth = maxFreq - minFreq + 1;
 
+    currentFrequency = band[bandIdx].currentFreq;
+    currentStep = band[bandIdx].currentStep;
+
     if (band[bandIdx].bandType == FM_BAND_TYPE) {
         currentMode = FM;
         si4735.setTuneFrequencyAntennaCapacitor(0);
-        si4735.setFM(minFreq, maxFreq, band[bandIdx].currentFreq, band[bandIdx].currentStep);
+        si4735.setFM(minFreq, maxFreq, currentFrequency, currentStep);
         si4735.setSeekFmLimits(minFreq, maxFreq);
-        si4735.setSeekFmSpacing(1);
+        si4735.setSeekFmSpacing(currentStep);
         bfoOn = ssbLoaded = false;
         si4735.setRdsConfig(1, 2, 2, 2, 2);
         bwIdxFM = band[bandIdx].bandwidth;
@@ -649,7 +652,7 @@ void useBand()
         }
 
         if (ssbLoaded) {
-            si4735.setSSB(minFreq, maxFreq, band[bandIdx].currentFreq, band[bandIdx].currentStep, currentMode);
+            si4735.setSSB(minFreq, maxFreq, currentFrequency, currentStep, currentMode);
             si4735.setSSBAutomaticVolumeControl(1);
             si4735.setSsbSoftMuteMaxAttenuation(0); // Disable Soft Mute for SSB
             bwIdxSSB = band[bandIdx].bandwidth;
@@ -657,7 +660,7 @@ void useBand()
             si4735.setSSBBfo(currentBFO);
         } else {
             currentMode = AM;
-            si4735.setAM(minFreq, maxFreq, band[bandIdx].currentFreq, band[bandIdx].currentStep);
+            si4735.setAM(minFreq, maxFreq, currentFrequency, currentStep);
             si4735.setAutomaticGainControl(agcIdx != 0, agcNdx);
             si4735.setAmSoftMuteMaxAttenuation(6); // // Disable Soft Mute for AM
             bwIdxAM = band[bandIdx].bandwidth;
@@ -665,12 +668,10 @@ void useBand()
             bfoOn = false;
         }
         si4735.setSeekAmLimits(minFreq, maxFreq);           // Consider the range all defined current band
-        si4735.setSeekAmSpacing((band[bandIdx].currentStep > 10) ? 10 : band[bandIdx].currentStep); // Max 10kHz for spacing
+        si4735.setSeekAmSpacing(currentStep > 10 ? 10 : currentStep); // Max 10kHz for spacing
     }
 
     delay(100); // why ?
-    currentFrequency = band[bandIdx].currentFreq;
-    currentStep = band[bandIdx].currentStep;
     showStatus();
     resetEepromDelay();
 }
@@ -1021,7 +1022,7 @@ static inline void process_keys()
             }
             showStatus();
         } else if (currentMode == FM || currentMode == AM) {
-            // Jumps up or down one space
+            // Jumps up or down one space -- why ?
             if (seekDirection) {
                 si4735.frequencyUp();
             } else {
@@ -1031,13 +1032,7 @@ static inline void process_keys()
             // Need BFO_SWITCH debouncing here?
             si4735.seekStationProgress(showFrequencySeek, checkStopSeeking, seekDirection);
             delay(30); // why? seekStationProgress() already delays for maxDelaySetFrequency twice
-            if (currentMode == FM) {
-                // adjusts band space from 1 (10kHz) to 10 (100 kHz)
-                currentFrequency = ((si4735.getFrequency() / 5) + 1) / 2 * 10;
-                si4735.setFrequency(currentFrequency);
-            } else {
-                currentFrequency = si4735.getFrequency(); //
-            }
+            currentFrequency = si4735.getFrequency();
             showFrequency();
         }
         delay(MIN_ELAPSED_TIME); // waits a little more for releasing the button.
@@ -1072,18 +1067,27 @@ static inline void process_keys()
         showStatus();
         resetEepromDelay();
     } else if (digitalRead(STEP_SWITCH) == LOW) {
-        if (currentMode == FM) {
-            fmStereo = !fmStereo;
-            if (fmStereo) {
-                si4735.setFmStereoOn();
-            } else {
-                si4735.setFmStereoOff(); // It is not working so far.
-            }
+        // This command should work only for SSB mode
+        if (bfoOn && (currentMode == LSB || currentMode == USB)) {
+            currentBFOStep = (currentBFOStep == 25) ? 10 : 25;
+            showBFO();
         } else {
-            // This command should work only for SSB mode
-            if (bfoOn && (currentMode == LSB || currentMode == USB)) {
-                currentBFOStep = (currentBFOStep == 25) ? 10 : 25;
-                showBFO();
+            if (currentMode == FM) {
+
+                if (currentStep == 1)
+                    currentStep = 10;
+                else
+                    currentStep = 1;
+
+                si4735.setSeekFmSpacing(currentStep);
+
+                /* TODO: remove this since it is not working
+                fmStereo = !fmStereo;
+                if (fmStereo) {
+                    si4735.setFmStereoOn();
+                } else {
+                    si4735.setFmStereoOff(); // It is not working so far.
+                } */
             } else {
 
                 if (currentStep == 1)
@@ -1097,14 +1101,15 @@ static inline void process_keys()
                 else
                     currentStep = 1;
 
-                si4735.setFrequencyStep(currentStep);
-                band[bandIdx].currentStep = currentStep;
-                si4735.setSeekAmSpacing((band[bandIdx].currentStep > 10) ? 10 : band[bandIdx].currentStep); // Max 10kHz for spacing
-                showStatus();
+                si4735.setSeekAmSpacing(currentStep > 10 ? 10 : currentStep); // Max 10kHz for spacing
             }
-            resetEepromDelay();
-            delay(MIN_ELAPSED_TIME); // waits a little more for releasing the button.
+            si4735.setFrequencyStep(currentStep);
+            band[bandIdx].currentStep = currentStep;
         }
+
+        showStatus();
+        resetEepromDelay();
+        delay(MIN_ELAPSED_TIME); // waits a little more for releasing the button.
     } else if (digitalRead(MODE_SWITCH) == LOW) {
         if (currentMode != FM) {
             if (currentMode == AM) {
