@@ -839,6 +839,49 @@ static void init_battery_voltage()
     analogRead(BAT_VOLTAGE_PIN); // discard first read
 }
 
+void show_splash()
+{
+    static const uint8_t bitmap[] PROGMEM = {
+        // "SI4735 V3.0.4 by PU2CLR"
+        0x46, 0x49, 0x49, 0x49, 0x31, 0x00, 0x41, 0x7F, 0x41, 0x00,
+        0x18, 0x14, 0x12, 0x7F, 0x10, 0x00, 0x01, 0x71, 0x09, 0x05,
+        0x03, 0x00, 0x21, 0x41, 0x45, 0x4B, 0x31, 0x00, 0x27, 0x45,
+        0x45, 0x45, 0x39, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F, 0x20,
+        0x40, 0x20, 0x1F, 0x00, 0x21, 0x41, 0x45, 0x4B, 0x31, 0x00,
+        0x60, 0x60, 0x00, 0x3E, 0x51, 0x49, 0x45, 0x3E, 0x00, 0x60,
+        0x60, 0x00, 0x18, 0x14, 0x12, 0x7F, 0x10, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x7F, 0x48, 0x44, 0x44, 0x38, 0x00, 0x1C, 0xA0,
+        0xA0, 0xA0, 0x7C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F, 0x09,
+        0x09, 0x09, 0x06, 0x00, 0x3F, 0x40, 0x40, 0x40, 0x3F, 0x00,
+        0x42, 0x61, 0x51, 0x49, 0x46, 0x00, 0x3E, 0x41, 0x41, 0x41,
+        0x22, 0x00, 0x7F, 0x40, 0x40, 0x40, 0x40, 0x00, 0x7F, 0x09,
+        0x19, 0x29, 0x46
+    };
+
+    oled.setCursor((128-sizeof(bitmap))/2, 0);
+    oled.startData();
+    for (auto *p = bitmap; p < bitmap + sizeof(bitmap); p++) {
+        uint8_t data = pgm_read_byte(p);
+        oled.sendData(data);
+    }
+    oled.endData();
+
+    oled.setCursor(0, 2);
+    oled.print("FW " SOURCE_VERSION);
+
+    // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
+    if (digitalRead(BFO_SWITCH) == LOW) {
+        EEPROM.write(eeprom_address, 0);
+        oled.setCursor((128-14*6)/2, 3);
+        oled.print("EEPROM RESET");
+        delay(1000);
+    }
+
+    delay(750);
+
+    while (digitalRead(BAND_BUTTON_DOWN) == LOW); // Hold BAND- to extend splash)
+}
+
 void setup()
 {
     // Encoder pins
@@ -860,28 +903,7 @@ void setup()
     oled.on();
     oled.setFont(FONT6X8);
 
-    // Splash - Change it for your introduction text.
-    // TODO: shrink and update
-    oled.setCursor((128-6*6)/2, 0);
-    oled.print("Si473X");
-    oled.setCursor((128-16*6)/2, 1);
-    oled.print("V3.0.4 by PU2CLR");
-
-    oled.setCursor(0, 2);
-    oled.print("FW " SOURCE_VERSION);
-
-    // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
-    if (digitalRead(BFO_SWITCH) == LOW) {
-        EEPROM.write(eeprom_address, 0);
-        oled.setCursor((128-14*6)/2, 3);
-        oled.print("EEPROM RESET");
-        delay(1000);
-    }
-
-    delay(750);
-
-    while (digitalRead(BAND_BUTTON_DOWN) == LOW); // Hold BAND- to extend splash)
-    // end Splash
+    show_splash();
 
     init_battery_voltage();
 
