@@ -84,22 +84,22 @@ const size_t cmd_0x15_size = sizeof cmd_0x15;         // Array of lines where th
 // OLED Diaplay constants
 #define RST_PIN -1        // Define proper RST_PIN if required.
 
-#define RESET_PIN 12
+#define RESET_PIN 12       // PB4
 
 // Enconder PINs
-#define ENCODER_PIN_A 2
-#define ENCODER_PIN_B 3
+#define ENCODER_PIN_A 2    // PD2
+#define ENCODER_PIN_B 3    // PD3
 
 // Buttons controllers
-#define MODE_SWITCH 4      // Switch MODE (Am/LSB/USB)
-#define BANDWIDTH_BUTTON 5 // Used to select the banddwith. Values: 1.2, 2.2, 3.0, 4.0, 0.5, 1.0 kHz
-#define VOL_UP 6           // Volume Up
-#define VOL_DOWN 7         // Volume Down
-#define BAND_BUTTON_UP 8   // Next band
-#define BAND_BUTTON_DOWN 9 // Previous band
-#define AGC_SWITCH 11      // Switch AGC ON/OF
-#define STEP_SWITCH 10     // Used to select the increment or decrement frequency step (1, 5 or 10 kHz)
-#define BFO_SWITCH 14      // Used to select the enconder control (BFO or VFO)
+#define MODE_SWITCH 4      // PD4 Switch MODE (Am/LSB/USB)
+#define BANDWIDTH_BUTTON 5 // PD5 Used to select the banddwith. Values: 1.2, 2.2, 3.0, 4.0, 0.5, 1.0 kHz
+#define VOL_UP 6           // PD6 Volume Up
+#define VOL_DOWN 7         // PD7 Volume Down
+#define BAND_BUTTON_UP 8   // PB0 Next band
+#define BAND_BUTTON_DOWN 9 // PB1 Previous band
+#define STEP_SWITCH 10     // PB2 Used to select the increment or decrement frequency step (1, 5 or 10 kHz)
+#define AGC_SWITCH 11      // PB3 Switch AGC ON/OF
+#define BFO_SWITCH 14      // PC0 Used to select the enconder control (BFO or VFO)
 
 #define BAT_VOLTAGE_PIN PIN_A2
 
