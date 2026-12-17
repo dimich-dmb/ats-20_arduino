@@ -839,7 +839,7 @@ static void init_battery_voltage()
     analogRead(BAT_VOLTAGE_PIN); // discard first read
 }
 
-void show_splash()
+void show_static_info()
 {
     static const uint8_t bitmap[] PROGMEM = {
         // "SI4735 V3.0.4 by PU2CLR"
@@ -868,18 +868,6 @@ void show_splash()
 
     oled.setCursor(0, 2);
     oled.print("FW " SOURCE_VERSION);
-
-    // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
-    if (digitalRead(BFO_SWITCH) == LOW) {
-        EEPROM.write(eeprom_address, 0);
-        oled.setCursor((128-14*6)/2, 3);
-        oled.print("EEPROM RESET");
-        delay(1000);
-    }
-
-    delay(750);
-
-    while (digitalRead(BAND_BUTTON_DOWN) == LOW); // Hold BAND- to extend splash)
 }
 
 void setup()
@@ -903,17 +891,29 @@ void setup()
     oled.on();
     oled.setFont(FONT6X8);
 
-    show_splash();
+    // Splash
+    show_static_info();
+
+    // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
+    if (digitalRead(BFO_SWITCH) == LOW) {
+        EEPROM.write(eeprom_address, 0);
+        oled.setCursor((128-14*6)/2, 3);
+        oled.print("EEPROM RESET");
+        delay(1000);
+    }
 
     init_battery_voltage();
 
-    // Encoder interrupt
-    attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_A), rotaryEncoder, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_B), rotaryEncoder, CHANGE);
-
+    // TODO: use fixed address
     si4735.getDeviceI2CAddress(RESET_PIN); // Looks for the I2C bus address and set it.  Returns 0 if error
 
-    si4735.setup(RESET_PIN, MW_BAND_TYPE);
+    si4735.setup(RESET_PIN, 0, MW_BAND_TYPE, SI473X_ANALOG_AUDIO, XOSCEN_CRYSTAL, 0);
+    // TODO: show chip firmware info
+
+    delay(1000);
+
+    while (digitalRead(BAND_BUTTON_DOWN) == LOW); // Hold BAND- to extend splash)
+    // end Splash
 
     readAllReceiverInformation();
 
@@ -922,11 +922,15 @@ void setup()
     // Set up the radio for the current band (see index table variable bandIdx )
     useBand();
 
-    currentFrequency = previousFrequency = si4735.getFrequency();
+    currentFrequency = previousFrequency = si4735.getFrequency(); // why? useBand() already initializes currentFrequency. TODO: set previousFrequency only
+    // TODO: set previousFrequency only
 
     si4735.setVolume(volume);
-    showStatus();
+    showStatus(); // why? useBand() already invokes showStatus()
 
+    // Encoder interrupt
+    attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_A), rotaryEncoder, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_B), rotaryEncoder, CHANGE);
 }
 
 struct intGuard {
