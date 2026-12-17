@@ -839,7 +839,7 @@ static void init_battery_voltage()
     analogRead(BAT_VOLTAGE_PIN); // discard first read
 }
 
-void show_static_info()
+void show_library_info(uint8_t page)
 {
     static const uint8_t bitmap[] PROGMEM = {
         // "SI4735 V3.0.4 by PU2CLR"
@@ -858,16 +858,43 @@ void show_static_info()
         0x19, 0x29, 0x46
     };
 
-    oled.setCursor((128-sizeof(bitmap))/2, 0);
+    oled.setCursor((128-sizeof(bitmap))/2, page);
     oled.startData();
     for (auto *p = bitmap; p < bitmap + sizeof(bitmap); p++) {
         uint8_t data = pgm_read_byte(p);
         oled.sendData(data);
     }
     oled.endData();
+}
 
-    oled.setCursor(0, 2);
-    oled.print("FW " SOURCE_VERSION);
+void show_build_info(uint8_t page)
+{
+    oled.setCursor(0, page);
+    oled.print(F("Build " SOURCE_VERSION));
+}
+
+void show_firmware_info(uint8_t page)
+{
+    oled.setCursor(0, page);
+    // Chip info. Raw fields for now
+    // TODO: come up with human readable format
+    // TODO: get rid of Arduino's Print::print() formatter
+    oled.print(F("CI:"));
+    oled.print(si4735.getFirmwarePN(), HEX);
+    oled.print(' ');
+    oled.print(static_cast<char>(si4735.getFirmwareFWMAJOR()));
+    oled.print('.');
+    oled.print(static_cast<char>(si4735.getFirmwareFWMINOR()));
+    oled.print(' ');
+    oled.print(si4735.getFirmwarePATCHH(), HEX);
+    oled.print('.');
+    oled.print(si4735.getFirmwarePATCHL(), HEX);
+    oled.print(' ');
+    oled.print(static_cast<char>(si4735.getFirmwareCMPMAJOR()));
+    oled.print('.');
+    oled.print(static_cast<char>(si4735.getFirmwareCMPMINOR()));
+    oled.print(' ');
+    oled.print(static_cast<char>(si4735.getFirmwareCHIPREV()));
 }
 
 void setup()
@@ -892,7 +919,9 @@ void setup()
     oled.setFont(FONT6X8);
 
     // Splash
-    show_static_info();
+    // TODO: consider to create dedicated "about" screen
+    show_library_info(0);
+    show_build_info(1);
 
     // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
     if (digitalRead(BFO_SWITCH) == LOW) {
@@ -904,11 +933,10 @@ void setup()
 
     init_battery_voltage();
 
-    // TODO: use fixed address
-    si4735.getDeviceI2CAddress(RESET_PIN); // Looks for the I2C bus address and set it.  Returns 0 if error
-
+    si4735.setDeviceI2CAddress(LOW);
     si4735.setup(RESET_PIN, 0, MW_BAND_TYPE, SI473X_ANALOG_AUDIO, XOSCEN_CRYSTAL, 0);
-    // TODO: show chip firmware info
+
+    show_firmware_info(2); // can show firmware info after setup
 
     delay(1000);
 
