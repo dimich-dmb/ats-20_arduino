@@ -296,7 +296,7 @@ void loadSSB()
     delay(50); // why ?
     si4735.downloadCompressedPatch(ssb_patch_content, size_content, cmd_0x15, cmd_0x15_size);
     si4735.setSSBConfig(bandwidthSSB[bwIdxSSB].idx, 1, 0, 1, 0, 1);
-    si4735.setI2CStandardMode();
+    si4735.setI2CFastModeCustom(TWI_FREQ);
     ssbLoaded = true;
     // oled.clear();
     cleanBfoRdsInfo();
