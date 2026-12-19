@@ -67,7 +67,7 @@
 
 #include <SI4735.h>
 #include <EEPROM.h>
-#include <Tiny4kOLED.h>
+#include "ssd1306.h"
 #include <font8x16atari.h> // Please, install the TinyOLED-Fonts library
 #include "Rotary.h"
 
@@ -248,6 +248,10 @@ uint8_t volume = DEFAULT_VOLUME;
 Rotary encoder = Rotary(ENCODER_PIN_A, ENCODER_PIN_B);
 SI4735 si4735;
 
+static const DCfont& mainFont { TinyOLED4kfont6x8 };
+
+ssd1306::display<SSD1306, ssd1306::OLED_128x64> oled(&mainFont);
+
 // Use Rotary.h and  Rotary.cpp implementation to process encoder via interrupt
 void rotaryEncoder()
 {
@@ -288,7 +292,7 @@ void cleanBfoRdsInfo()
 void loadSSB()
 {
     oled.setCursor(0, 2);
-    oled.print("  Switching to SSB  ");
+    oled.print(F("  Switching to SSB  "));
     // si4735.setI2CFastModeCustom(850000); // It is working. Faster, but I'm not sure if it is safe.
     si4735.setI2CFastModeCustom(500000);
     si4735.queryLibraryId(); // Is it really necessary here? I will check it.
@@ -415,10 +419,10 @@ void showFrequency()
 
     oled.invertOutput(bfoOn);
 
-    oled.setFont(FONT8X16ATARI);
+    oled.setFont(&TinyOLED4kfont8x16atari);
     oled.setCursor(34, 0);
     oled.print(freqDisplay.string());
-    oled.setFont(FONT6X8);
+    oled.setFont(&mainFont);
 
     oled.invertOutput(false);
 
@@ -450,7 +454,7 @@ void show_battery_voltage()
 
     UIntStrRight str { vbat_cv, 4, 2, 0 };
 
-    oled.setCursor(10*6, 3);
+    oled.setCursor(10*mainFont.width, 3);
     oled.print(str.string());
     oled.print('V');
 }
@@ -470,7 +474,7 @@ void showRSSI()
     oled.repeatData(0xF0, bars);
     oled.repeatData(0x80, 31 - bars);
     oled.sendData(0xFC);
-    oled.endData();
+    oled.end();
 
     if (currentMode == FM) {
         oled.setCursor(18, 0);
@@ -492,7 +496,7 @@ void showVolume()
 {
     uint8_t volume = si4735.getCurrentVolume();
     UIntStrRight str { volume, 2, 0, 0 };
-    oled.setCursor(7*6, 3);
+    oled.setCursor(7*mainFont.width, 3);
     oled.print(str.string());
 }
 
@@ -502,17 +506,19 @@ void showVolume()
 */
 void showBFO()
 {
-    oled.setCursor(0, 2);
-    oled.print("BFO: ");
     SIntStrLeft str(currentBFO);
-    oled.print(str.string());
-    oled.print(" Hz");
 
-    oled.fillLength(0, 0+(5+6+3)*6 - oled.getCursorX());
+    oled.setCursor(0, 2);
+    oled.startData();
+    oled.print_naked(F("BFO: "));
+    oled.print_naked(str.string());
+    oled.print_naked(F(" Hz"));
+    oled.repeatData(0, (6 - strlen(str.string()))*mainFont.width); // ! Unsafe and suboptimal
+    oled.end();
 
-    oled.setCursor(93, 2);
-    oled.print("S:");
     str = SIntStrLeft(currentBFOStep);
+    oled.setCursor(93, 2);
+    oled.print(F("S:"));
     oled.print(str.string());
     // for now currentBFOStep is always 2 digits, no need to clear
     // oled.fillLength(0, 93+(2+3)*6 - oled.getCursorX());
@@ -542,7 +548,8 @@ void showRDSStation()
         *po = *pc;
         po++;
         pc++;
-        col+=10;
+        //col+=10; // why 10 ?
+        col += 6; // font width
     }
     // strcpy(oldBuffer, stationName);
     delay(120); // why?
@@ -553,6 +560,7 @@ void showRDSStation()
 */
 void showBandwidth()
 {
+    // TODO: print directly
     char bw[10];
 
     strcpy(bw, "BW:");
@@ -578,32 +586,37 @@ void showBandwidth()
 void showStatus()
 {
     // temporary workaround to clear "s" stereo indicator
-    oled.setCursor(18, 0);
-    oled.fillLength(0, 6);
+    oled.setCursor(3*mainFont.width, 0);
+    oled.fillLength(0, mainFont.width);
 
     showFrequency();
 
-    oled.setCursor(93, 1);
-    oled.print("S:");
     SIntStrLeft str(currentStep);
-    oled.print(str.string());
+
+    oled.setCursor(93, 1);
+    oled.startData();
+    oled.print_naked(F("S:"));
+    oled.print_naked(str.string());
     // for now currentStep is 2 digits max
-    oled.fillLength(0, 93+(2+2)*6 - oled.getCursorX());
+    oled.repeatData(0, (2 - strlen(str.string()))*mainFont.width); // ! Unsafe and suboptimal
+    oled.end();
 
     showBandwidth();
 
     // Show AGC Information
     // si4735.getAutomaticGainControl();
     oled.setCursor(0, 1);
+    oled.startData();
     if (agcIdx == 0) {
-        oled.print("AGC");
+        oled.print_naked(F("AGC"));
     } else {
-        oled.print('-');
-        str = SIntStrLeft(agcNdx);
-        oled.print(str.string());
+        oled.print_naked('-');
+        SIntStrLeft str(agcNdx);
+        oled.print_naked(str.string());
+        // for now both "AGC" and -agcNdx are 3 digits max
+        oled.repeatData(0, (2 - strlen(str.string()))*mainFont.width);  // ! Unsafe and suboptimal
     }
-    // for now both "AGC" and -agcNdx are 3 digits max
-    oled.fillLength(0, 0+3*6 - oled.getCursorX());
+    oled.end();
 
     showRSSI();
     showVolume();
@@ -860,11 +873,15 @@ void show_library_info(uint8_t page)
 
     oled.setCursor((128-sizeof(bitmap))/2, page);
     oled.startData();
+#if 0
+    oled.sendDataPgm(bitmap, sizeof(bitmap));
+#else
     for (auto *p = bitmap; p < bitmap + sizeof(bitmap); p++) {
         uint8_t data = pgm_read_byte(p);
         oled.sendData(data);
     }
-    oled.endData();
+#endif
+    oled.end();
 }
 
 void show_build_info(uint8_t page)
@@ -873,6 +890,7 @@ void show_build_info(uint8_t page)
     oled.print(F("Build " SOURCE_VERSION));
 }
 
+#if 0
 void show_firmware_info(uint8_t page)
 {
     oled.setCursor(0, page);
@@ -896,6 +914,7 @@ void show_firmware_info(uint8_t page)
     oled.print(' ');
     oled.print(static_cast<char>(si4735.getFirmwareCHIPREV()));
 }
+#endif
 
 void setup()
 {
@@ -913,10 +932,11 @@ void setup()
     pinMode(STEP_SWITCH, INPUT_PULLUP);
     pinMode(MODE_SWITCH, INPUT_PULLUP);
 
+    Wire.begin(); // For now oled requires Wire already initialized
+
     oled.begin();
     oled.clear();
     oled.on();
-    oled.setFont(FONT6X8);
 
     // Splash
     // TODO: consider to create dedicated "about" screen
@@ -926,8 +946,8 @@ void setup()
     // If you want to reset the eeprom, keep the ENCODER_PUSH_BUTTON (BFO_SWITCH) button pressed during statup
     if (digitalRead(BFO_SWITCH) == LOW) {
         EEPROM.write(eeprom_address, 0);
-        oled.setCursor((128-14*6)/2, 3);
-        oled.print("EEPROM RESET");
+        oled.setCursor((128-14*mainFont.width)/2, 3);
+        oled.print(F("EEPROM RESET"));
         delay(1000);
     }
 
@@ -936,10 +956,13 @@ void setup()
     si4735.setDeviceI2CAddress(LOW);
     si4735.setup(RESET_PIN, 0, MW_BAND_TYPE, SI473X_ANALOG_AUDIO, XOSCEN_CRYSTAL, 0);
 
+    #if 0
     show_firmware_info(2); // can show firmware info after setup
+    #endif
 
     delay(1000);
 
+    // TODO: debounce if released
     while (digitalRead(BAND_BUTTON_DOWN) == LOW); // Hold BAND- to extend splash)
     // end Splash
 
@@ -1056,8 +1079,10 @@ static inline void process_keys()
         delay(MIN_ELAPSED_TIME); // waits a little more for releasing the button.
     } else if (digitalRead(BAND_BUTTON_UP) == LOW) {
         bandUp();
+        delay(MIN_ELAPSED_TIME);
     } else if (digitalRead(BAND_BUTTON_DOWN) == LOW) {
         bandDown();
+        delay(MIN_ELAPSED_TIME);
     } else if (digitalRead(VOL_UP) == LOW) {
         si4735.volumeUp();
         volume = si4735.getVolume();
@@ -1120,6 +1145,7 @@ static inline void process_keys()
         si4735.setAutomaticGainControl(agcIdx != 0, agcNdx);
         showStatus();
         resetEepromDelay();
+        delay(MIN_ELAPSED_TIME);
     } else if (digitalRead(STEP_SWITCH) == LOW) {
         // This command should work only for SSB mode
         if (bfoOn && (currentMode == LSB || currentMode == USB)) {
