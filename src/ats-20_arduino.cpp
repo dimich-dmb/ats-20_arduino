@@ -67,7 +67,7 @@
 
 #include <SI4735.h>
 #include <EEPROM.h>
-#include <Tiny4kOLED.h>
+#include "ssd1306.h"
 #include <font8x16atari.h> // Please, install the TinyOLED-Fonts library
 #include "Rotary.h"
 
@@ -248,6 +248,8 @@ uint8_t volume = DEFAULT_VOLUME;
 Rotary encoder = Rotary(ENCODER_PIN_A, ENCODER_PIN_B);
 SI4735 si4735;
 
+ssd1306::display<SSD1306, ssd1306::OLED_128x64> oled(&TinyOLED4kfont6x8);
+
 // Use Rotary.h and  Rotary.cpp implementation to process encoder via interrupt
 void rotaryEncoder()
 {
@@ -413,14 +415,15 @@ void showFrequency()
 
     UIntStrRight freqDisplay {currentFrequency, 6, fract, pad };
 
-    oled.invertOutput(bfoOn);
+    oled.invertOutput(bfoOn); // not yet implemented
 
-    oled.setFont(FONT8X16ATARI);
+    auto old_font = oled.getFont();
+    oled.setFont(&TinyOLED4kfont8x16atari);
     oled.setCursor(34, 0);
     oled.print(freqDisplay.string());
-    oled.setFont(FONT6X8);
+    oled.setFont(old_font);
 
-    oled.invertOutput(false);
+    oled.invertOutput(false); // not yet implemented
 
     const char *bandMode = bandModeDesc[currentMode];
 
@@ -508,7 +511,7 @@ void showBFO()
     oled.print(str.string());
     oled.print(" Hz");
 
-    oled.fillLength(0, 0+(5+6+3)*6 - oled.getCursorX());
+    // ! oled.fillLength(0, 0+(5+6+3)*6 - oled.getCursorX());
 
     oled.setCursor(93, 2);
     oled.print("S:");
@@ -588,7 +591,7 @@ void showStatus()
     SIntStrLeft str(currentStep);
     oled.print(str.string());
     // for now currentStep is 2 digits max
-    oled.fillLength(0, 93+(2+2)*6 - oled.getCursorX());
+    // oled.fillLength(0, 93+(2+2)*6 - oled.getCursorX());
 
     showBandwidth();
 
@@ -603,7 +606,7 @@ void showStatus()
         oled.print(str.string());
     }
     // for now both "AGC" and -agcNdx are 3 digits max
-    oled.fillLength(0, 0+3*6 - oled.getCursorX());
+    // oled.fillLength(0, 0+3*6 - oled.getCursorX());
 
     showRSSI();
     showVolume();
@@ -871,8 +874,11 @@ void show_build_info(uint8_t page)
 {
     oled.setCursor(0, page);
     oled.print(F("Build " SOURCE_VERSION));
+    //oled.print("Build " SOURCE_VERSION);
+    //oled.print_pgm(F("Build " SOURCE_VERSION));
 }
 
+#if 0
 void show_firmware_info(uint8_t page)
 {
     oled.setCursor(0, page);
@@ -896,6 +902,7 @@ void show_firmware_info(uint8_t page)
     oled.print(' ');
     oled.print(static_cast<char>(si4735.getFirmwareCHIPREV()));
 }
+#endif
 
 void setup()
 {
@@ -912,6 +919,8 @@ void setup()
     pinMode(AGC_SWITCH, INPUT_PULLUP);
     pinMode(STEP_SWITCH, INPUT_PULLUP);
     pinMode(MODE_SWITCH, INPUT_PULLUP);
+
+    Wire.begin(); // For now oled requires Wire already initialized
 
     oled.begin();
     oled.clear();
@@ -936,7 +945,9 @@ void setup()
     si4735.setDeviceI2CAddress(LOW);
     si4735.setup(RESET_PIN, 0, MW_BAND_TYPE, SI473X_ANALOG_AUDIO, XOSCEN_CRYSTAL, 0);
 
+    #if 0
     show_firmware_info(2); // can show firmware info after setup
+    #endif
 
     delay(1000);
 
